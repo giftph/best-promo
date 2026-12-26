@@ -84,7 +84,25 @@ passa('awin: remove afiliado, mantém produto', () => assert.equal(
   'https://loja.example.com/p?sku=77&color=azul'))
 
 // ── Rede sem API confirmada continua bloqueada ───────────────
-await assert.rejects(geradores.shopee('https://x', 'abc', {}, () => undefined, fetch), /aguardando/); ok++
+await assert.rejects(geradores.shopee('https://x', 'abc', {}, () => undefined, fetch), /sem credenciais/); ok++
+// Shopee: assinatura e corpo conforme o schema oficial (originUrl + subIds com o código do clique).
+{
+  let req
+  const fakeShopee = async (url, init) => { req = { url, init }; return new Response(JSON.stringify({ data: { generateShortLink: { shortLink: 'https://s.shopee.com.br/abc' } } }), { status: 200 }) }
+  const envS = (k) => ({ SHOPEE_APP_ID: '12345678901', SHOPEE_SECRET: 'segredo' })[k]
+  const out = await geradores.shopee('https://shopee.com.br/Produto-i.1.2', 'abcdefghij012345', {}, envS, fakeShopee)
+  assert.equal(out, 'https://s.shopee.com.br/abc')
+  assert.equal(req.url, 'https://open-api.affiliate.shopee.com.br/graphql')
+  const corpo = JSON.parse(req.init.body)
+  assert.deepEqual(corpo.variables, { i: { originUrl: 'https://shopee.com.br/Produto-i.1.2', subIds: ['abcdefghij012345'] } })
+  const m = req.init.headers.Authorization.match(/^SHA256 Credential=12345678901, Timestamp=(\d+), Signature=([0-9a-f]{64})$/)
+  assert.ok(m, 'header de assinatura')
+  const { createHash } = await import('node:crypto')
+  assert.equal(m[2], createHash('sha256').update('12345678901' + m[1] + req.init.body + 'segredo').digest('hex'))
+  // Resposta com erro da API não vira link.
+  await assert.rejects(geradores.shopee('https://shopee.com.br/p', 'x', {}, envS, async () => new Response(JSON.stringify({ errors: [{ message: 'x' }] }), { status: 200 })), /sem shortLink/)
+  ok += 2
+}
 await assert.rejects(geradores.awin('https://x', 'abc', { awin_mid: 1 }, () => undefined, fetch), /sem credenciais/); ok++
 // Awin: corpo conforme a doc oficial, com o código como clickref.
 let enviado

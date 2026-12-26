@@ -35,10 +35,37 @@ const awin: Gerador = async (urlProduto, codigo, loja, env, f) => {
   return j.url
 }
 
-// Shopee Affiliate Open API: documentação exige login e NÃO foi confirmada.
-// Bloqueado até o dono mostrar a doc oficial/um link real (regra: não inventar endpoints).
-const shopee: Gerador = async () => {
-  throw new AdaptadorNaoConfigurado('shopee aguardando confirmação da API oficial')
+// Shopee Affiliate Open API — confirmado por introspecção no servidor oficial (open-api.affiliate.shopee.com.br):
+// mutation generateShortLink(input: ShortLinkInput { originUrl: String!, subIds: [String!] }) { shortLink longLink }
+// Autenticação: "SHA256 Credential={AppId}, Timestamp={ts}, Signature=sha256(AppId+ts+payload+Secret)".
+const SHOPEE_ENDPOINT = 'https://open-api.affiliate.shopee.com.br/graphql'
+
+async function sha256hex(texto: string): Promise<string> {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(texto))
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+const shopee: Gerador = async (urlProduto, codigo, _loja, env, f) => {
+  const appId = env('SHOPEE_APP_ID')
+  const secret = env('SHOPEE_SECRET')
+  if (!appId || !/^\d+$/.test(appId) || !secret) throw new AdaptadorNaoConfigurado('shopee sem credenciais')
+  const payload = JSON.stringify({
+    query: 'mutation($i: ShortLinkInput!) { generateShortLink(input: $i) { shortLink } }',
+    variables: { i: { originUrl: urlProduto, subIds: [codigo] } },
+  })
+  const ts = Math.floor(Date.now() / 1000)
+  const assinatura = await sha256hex(`${appId}${ts}${payload}${secret}`)
+  const r = await f(SHOPEE_ENDPOINT, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `SHA256 Credential=${appId}, Timestamp=${ts}, Signature=${assinatura}` },
+    body: payload,
+    signal: AbortSignal.timeout(8000),
+  })
+  if (!r.ok) throw new Error(`shopee ${r.status}`)
+  const j = await r.json().catch(() => null)
+  const link = j?.data?.generateShortLink?.shortLink
+  if (j?.errors || typeof link !== 'string') throw new Error('shopee sem shortLink')
+  return link
 }
 
 export const geradores: Record<string, Gerador> = { awin, shopee }
