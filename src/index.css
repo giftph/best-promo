@@ -1,0 +1,46 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/plus-jakarta-sans';
+
+@theme {
+  --font-sans: 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, sans-serif;
+
+  /* Paleta da referência: roxo principal, verde de destaque, fundo lavanda, texto marinho. */
+  --color-roxo-50: #f3f0ff;
+  --color-roxo-100: #e9e3ff;
+  --color-roxo-200: #d6ccff;
+  --color-roxo-400: #8f73f5;
+  --color-roxo-500: #6d4cf0;
+  --color-roxo-600: #5a37e0;
+  --color-roxo-700: #4826c2;
+
+  --color-verde-50: #ecfbf1;
+  --color-verde-100: #d3f6df;
+  --color-verde-400: #5ee08a;
+  --color-verde-500: #34c76a;
+  --color-verde-600: #22a855;
+  --color-verde-700: #17843f;
+
+  --color-tinta: #1c1a3a;
+  --color-tinta-2: #4a4867;
+  --color-tinta-3: #8a88a6;
+  --color-lavanda: #f6f4fd;
+  --color-borda: #ebe8f7;
+
+  --shadow-card: 0 1px 2px rgb(28 26 58 / 0.04), 0 8px 24px rgb(76 54 180 / 0.07);
+  --shadow-roxo: 0 10px 24px rgb(90 55 224 / 0.28);
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  @apply bg-lavanda font-sans text-tinta antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+input[type='checkbox'] {
+  accent-color: var(--color-roxo-500);
+}
